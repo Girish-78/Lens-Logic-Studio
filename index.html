@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Advanced Ray Optics Lab | Class 9-12</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; touch-action: none; }
+        canvas { touch-action: none; }
+        
+        .worksheet-scroll::-webkit-scrollbar { width: 8px; }
+        .worksheet-scroll::-webkit-scrollbar-track { background: #f1f1f1; }
+        .worksheet-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .worksheet-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #4F46E5;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Quiz Specific Styles */
+        .quiz-option { transition: all 0.2s; border: 2px solid transparent; }
+        .quiz-option:hover { background-color: #f1f5f9; }
+        .quiz-option input:checked + span { font-weight: bold; color: #4338ca; }
+        .correct-answer { background-color: #dcfce7 !important; border-color: #22c55e !important; color: #166534; }
+        .wrong-answer { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #991b1b; }
+
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { overflow: visible !important; height: auto !important; background: white !important; }
+            #worksheetModal { position: static !important; display: block !important; background: white !important; }
+            .worksheet-content { max-height: none !important; overflow: visible !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 h-screen overflow-hidden flex flex-col text-slate-800">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm p-3 flex justify-between items-center z-20 shrink-0 no-print">
+        <div class="flex items-center gap-3">
+            <div class="bg-indigo-600 text-white w-10 h-10 flex items-center justify-center rounded-xl shadow-indigo-200 shadow-lg">
+                <i class="fa-solid fa-infinity"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg text-indigo-950 leading-tight hidden sm:block">Ray Optics Master</h1>
+                <h1 class="font-bold text-lg text-indigo-950 leading-tight sm:hidden">Optics</h1>
+                <p class="text-xs text-slate-500 hidden sm:block">Refraction, Lenses & Image Formation</p>
+            </div>
+        </div>
+        <div class="flex gap-2">
+             <button onclick="toggleMode()" id="modeBtn" class="px-3 py-1.5 bg-violet-100 text-violet-800 hover:bg-violet-200 rounded-lg text-sm font-semibold transition flex items-center gap-2">
+                <i class="fa-solid fa-laser"></i> <span class="hidden sm:inline">Beam Mode</span>
+             </button>
+             <button onclick="toggleWorksheet()" class="px-3 py-1.5 bg-amber-100 text-amber-900 hover:bg-amber-200 rounded-lg text-sm font-semibold transition flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-check"></i> <span class="hidden sm:inline">Quiz & HOTS</span>
+             </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        
+        <!-- Sidebar Controls -->
+        <aside class="w-full lg:w-80 bg-white border-r border-slate-200 overflow-y-auto p-4 shrink-0 z-10 shadow-xl flex flex-col gap-6 no-print order-2 lg:order-1 h-1/3 lg:h-auto">
+            
+            <!-- Lens Control -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Lens Configuration</h3>
+                    <span id="power-display" class="text-xs font-mono bg-indigo-50 text-indigo-700 px-2 py-1 rounded font-bold">P: +1.0D</span>
+                </div>
+                <select id="lensSelector" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500 transition" onchange="changeLensType()">
+                    <option value="biconvex">Bi-Convex</option>
+                    <option value="plano-convex">Plano-Convex</option>
+                    <option value="concavo-convex">Concavo-Convex (Meniscus +)</option>
+                    <option value="biconcave">Bi-Concave</option>
+                    <option value="plano-concave">Plano-Concave</option>
+                    <option value="convexo-concave">Convexo-Concave (Meniscus -)</option>
+                </select>
+            </div>
+
+            <!-- Image Mode Parameters (Hidden in Beam Mode) -->
+            <div id="image-controls" class="space-y-5 transition-opacity duration-300">
+                <!-- Object Distance -->
+                <div id="u-control-group">
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-sm font-medium text-slate-700">Object Distance (u)</label>
+                        <span id="u-val" class="text-xs font-mono font-bold text-slate-600">-200 cm</span>
+                    </div>
+                    <input type="range" id="u-slider" min="-500" max="-10" value="-200" class="w-full">
+                </div>
+
+                <!-- Animation -->
+                <div id="anim-group">
+                    <button id="oscillateBtn" onclick="toggleAnimation()" class="w-full py-2.5 bg-rose-500 hover:bg-rose-600 active:scale-95 text-white rounded-lg shadow-sm font-medium transition flex justify-center items-center gap-2">
+                        <i class="fa-solid fa-play"></i> Animate Object
+                    </button>
+                    <div id="speedDisplay" class="hidden mt-2 p-2 bg-rose-50 border border-rose-100 rounded text-xs text-rose-800">
+                         <div class="flex justify-between">
+                            <span>V<sub>obj</sub>: 10 cm/s</span>
+                            <span class="font-bold">V<sub>img</sub>: <span id="img-speed-val">--</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Beam Mode Controls (Hidden in Image Mode) -->
+            <div id="beam-controls" class="hidden space-y-4 bg-violet-50 p-4 rounded-xl border border-violet-100">
+                <h3 class="text-xs font-bold text-violet-800 uppercase tracking-wide border-b border-violet-200 pb-2"><i class="fa-solid fa-lightbulb"></i> Understanding Focus</h3>
+                
+                <div class="space-y-2">
+                    <button onclick="setBeamType('parallel')" id="btn-beam-parallel" class="w-full text-left p-2 rounded text-xs font-semibold bg-violet-200 text-violet-900 border border-violet-300">
+                        1. Second Focus (F<sub>2</sub>)<br>
+                        <span class="font-normal text-[10px] opacity-75">Incident Parallel &rarr; Refracts through F</span>
+                    </button>
+                    <button onclick="setBeamType('focal')" id="btn-beam-focal" class="w-full text-left p-2 rounded text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-violet-100">
+                        2. First Focus (F<sub>1</sub>)<br>
+                        <span class="font-normal text-[10px] opacity-75">Incident from F &rarr; Refracts Parallel</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between pt-2">
+                    <span class="text-xs font-bold text-slate-600">Visualize Flow</span>
+                    <button id="btn-flow" onclick="toggleBeamFlow()" class="px-3 py-1 bg-slate-200 hover:bg-emerald-500 hover:text-white text-slate-600 rounded text-xs font-bold transition">OFF</button>
+                </div>
+
+                <div id="beam-hint" class="text-[11px] text-violet-800 italic bg-white p-2 rounded border border-violet-100 mt-2">
+                    Rays parallel to principal axis converge at the Second Focus (F2).
+                </div>
+            </div>
+
+            <!-- Common Lens Maker Controls -->
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-4">
+                <div class="flex items-center gap-2 text-indigo-900 text-xs font-bold border-b border-indigo-100 pb-1">
+                    <i class="fa-solid fa-gears"></i> Lens Properties
+                </div>
+                
+                <!-- R Slider -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-xs font-medium text-slate-600">Radius (R)</label>
+                        <span id="r-val" class="text-xs font-mono text-slate-500">100 cm</span>
+                    </div>
+                    <input type="range" id="r-slider" min="40" max="300" step="5" value="100" class="w-full bg-slate-200">
+                </div>
+
+                <!-- Refractive Index Lens (n2) -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-xs font-medium text-blue-700">Refractive Index (Lens)</label>
+                        <span id="n-val" class="text-xs font-mono font-bold text-blue-700">1.50</span>
+                    </div>
+                    <input type="range" id="n-slider" min="1.0" max="2.5" step="0.05" value="1.5" class="w-full">
+                </div>
+
+                <!-- Refractive Index Surrounding (n1) -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-xs font-medium text-teal-700">Refractive Index (Surr.)</label>
+                        <span id="ns-val" class="text-xs font-mono font-bold text-teal-700">1.00</span>
+                    </div>
+                    <input type="range" id="ns-slider" min="1.0" max="2.0" step="0.05" value="1.0" class="w-full">
+                </div>
+
+                <div class="text-[10px] text-slate-400 text-center pt-1 italic">
+                    Calculated f: <span id="f-calc" class="font-bold text-slate-600">100.0</span> cm
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- Visualization Area -->
+        <div class="flex-1 relative bg-slate-100 flex flex-col order-1 lg:order-2 h-2/3 lg:h-auto">
+            <div id="canvas-container" class="relative w-full h-full cursor-crosshair">
+                <canvas id="simCanvas" class="block w-full h-full outline-none"></canvas>
+                
+                <!-- Floating HUD (Image Mode) -->
+                <div class="absolute top-4 right-4 glass-panel p-3 rounded-xl w-48 sm:w-56 pointer-events-none select-none transition-opacity duration-300" id="hud">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 border-b border-slate-200 pb-1">Real-time Data</h4>
+                    <div class="space-y-1.5 text-xs sm:text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Object (u)</span>
+                            <span class="font-mono font-bold text-slate-800" id="data-u">-200 cm</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Image (v)</span>
+                            <span class="font-mono font-bold text-emerald-600" id="data-v">200 cm</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Focal (f)</span>
+                            <span class="font-mono font-bold text-blue-600" id="data-f">100 cm</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Mag (m)</span>
+                            <span class="font-mono font-bold text-purple-600" id="data-m">-1.00x</span>
+                        </div>
+                        <div class="mt-2 pt-2 border-t border-slate-100 flex justify-center">
+                            <span id="nature-tag" class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold uppercase tracking-wide">Real, Inverted</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Drag Hint -->
+                <div id="drag-hint" class="absolute bottom-6 left-1/2 -translate-x-1/2 bg-white/80 backdrop-blur px-4 py-2 rounded-full text-xs font-medium text-slate-500 shadow-sm pointer-events-none flex items-center gap-2 animate-pulse">
+                    <i class="fa-solid fa-hand-pointer"></i> Drag candle or lens to adjust
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Worksheet & Quiz Modal -->
+    <div id="worksheetModal" class="fixed inset-0 bg-slate-900/60 hidden z-50 flex justify-center items-center backdrop-blur-sm p-2 sm:p-6 print-only">
+        <div class="bg-white w-full max-w-4xl h-full sm:h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden worksheet-content">
+            <!-- Modal Header -->
+            <div class="bg-slate-50 p-4 border-b border-slate-200 flex justify-between items-center shrink-0 no-print">
+                <div class="flex gap-4">
+                    <button onclick="switchTab('hots')" id="btn-hots" class="text-sm font-bold px-3 py-1 rounded-md bg-indigo-100 text-indigo-700">HOTS Questions</button>
+                    <button onclick="switchTab('quiz')" id="btn-quiz" class="text-sm font-bold px-3 py-1 rounded-md text-slate-500 hover:bg-slate-100">Competency Quiz</button>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="window.print()" class="w-8 h-8 flex items-center justify-center rounded-full text-slate-600 hover:bg-slate-200" title="Print"><i class="fa-solid fa-print"></i></button>
+                    <button onclick="toggleWorksheet()" class="w-8 h-8 flex items-center justify-center rounded-full text-slate-600 hover:bg-red-100 hover:text-red-600"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="flex-1 overflow-y-auto p-0 bg-slate-50 worksheet-scroll" id="modal-body">
+                
+                <!-- Tab: HOTS -->
+                <div id="tab-hots" class="p-6 space-y-6 max-w-3xl mx-auto">
+                    <div class="text-center mb-8">
+                        <h2 class="text-2xl font-bold text-slate-800">High Order Thinking Skills (HOTS)</h2>
+                        <p class="text-sm text-slate-500">Deepen your understanding of Refraction and Lenses</p>
+                    </div>
+                    <div id="hots-container" class="grid gap-4"></div>
+                </div>
+
+                <!-- Tab: Quiz -->
+                <div id="tab-quiz" class="hidden min-h-full bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 p-6">
+                    <div class="max-w-3xl mx-auto">
+                        <div class="text-center mb-8">
+                            <span class="bg-indigo-600 text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider">Challenge</span>
+                            <h2 class="text-3xl font-bold text-indigo-900 mt-2">Optics Competency Quiz</h2>
+                            <p class="text-sm text-slate-600">Test your mastery of advanced concepts. Instant feedback enabled.</p>
+                        </div>
+                        
+                        <div id="quiz-container" class="space-y-6"></div>
+                        
+                        <div class="mt-8 flex items-center justify-between no-print bg-white p-4 rounded-xl shadow-lg border border-indigo-100 sticky bottom-4">
+                            <div id="quiz-score-display" class="hidden text-lg font-bold">
+                                Score: <span id="final-score" class="text-2xl text-indigo-600">0</span>
+                            </div>
+                            <button onclick="checkQuiz()" id="submit-quiz-btn" class="ml-auto px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-xl shadow-lg hover:shadow-indigo-200 hover:scale-105 transition transform active:scale-95">
+                                Submit Answers
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Configuration & State ---
+        const state = {
+            mode: 'image', // 'image' or 'beam'
+            lensType: 'biconvex',
+            u: -200,
+            f: 100,
+            R: 100, 
+            n_lens: 1.5,
+            n_surr: 1.0,
+            h: 60,
+            isAnimating: false,
+            animTime: 0,
+            baseU: -200,
+            beamType: 'parallel', // 'parallel' (F2) or 'focal' (F1)
+            beamFlow: false,
+            dashOffset: 0
+        };
+
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height, cx, cy;
+
+        // --- Layout & Resize ---
+        function resize() {
+            const container = document.getElementById('canvas-container');
+            width = container.clientWidth;
+            height = container.clientHeight;
+            canvas.width = width;
+            canvas.height = height;
+            cx = width / 2;
+            cy = height / 2;
+            draw();
+        }
+        window.addEventListener('resize', resize);
+        window.addEventListener('orientationchange', () => setTimeout(resize, 100));
+
+        // --- Physics Engine ---
+        function calculateFocalLength() {
+            const R = state.R;
+            const nl = state.n_lens;
+            const ns = state.n_surr;
+            
+            const relIndexTerm = (nl / ns) - 1;
+            let geoFactor = 0;
+            const type = state.lensType;
+
+            if (type === 'biconvex') geoFactor = 2/R;
+            else if (type === 'plano-convex') geoFactor = 1/R;
+            else if (type === 'concavo-convex') geoFactor = 1/R;
+            else if (type === 'biconcave') geoFactor = -2/R;
+            else if (type === 'plano-concave') geoFactor = -1/R;
+            else if (type === 'convexo-concave') geoFactor = -1/R;
+
+            let power = relIndexTerm * geoFactor;
+            if (Math.abs(power) < 0.0001) state.f = Infinity;
+            else state.f = 1 / power;
+
+            // Display Updates
+            const f_disp = (Math.abs(state.f) > 5000) ? "∞" : state.f.toFixed(1);
+            const p_disp = (Math.abs(state.f) > 5000) ? "0.00" : (100/state.f).toFixed(2);
+            
+            document.getElementById('f-calc').innerText = f_disp;
+            document.getElementById('data-f').innerText = f_disp + " cm";
+            document.getElementById('power-display').innerText = `P: ${p_disp} D`;
+            
+            const opacity = (state.n_surr - 1.0) * 0.5;
+            document.getElementById('canvas-container').style.backgroundColor = `rgba(56, 189, 248, ${opacity})`;
+
+            draw();
+        }
+
+        function calculateImage() {
+            if(Math.abs(state.f) === Infinity) return { v: -state.u, m: 1 };
+            const u = state.u;
+            const f = state.f;
+            if (Math.abs(u + f) < 0.5) return { v: Infinity, m: Infinity };
+            const v = (f * u) / (u + f);
+            const m = v / u;
+            return { v, m };
+        }
+
+        // --- Interaction Handlers ---
+        function changeLensType() {
+            state.lensType = document.getElementById('lensSelector').value;
+            calculateFocalLength();
+        }
+
+        function toggleMode() {
+            state.mode = state.mode === 'image' ? 'beam' : 'image';
+            updateUIForMode();
+            draw();
+        }
+
+        function updateUIForMode() {
+            const btn = document.getElementById('modeBtn');
+            const imgControls = document.getElementById('image-controls');
+            const beamControls = document.getElementById('beam-controls');
+            const hud = document.getElementById('hud');
+            const hint = document.getElementById('drag-hint');
+
+            if (state.mode === 'beam') {
+                btn.innerHTML = '<i class="fa-solid fa-candle-holder"></i> <span class="hidden sm:inline">Image Mode</span>';
+                imgControls.classList.add('hidden');
+                beamControls.classList.remove('hidden');
+                hud.classList.add('opacity-0');
+                hint.innerHTML = '<i class="fa-solid fa-sliders"></i> Adjust indices to see beam refraction';
+            } else {
+                btn.innerHTML = '<i class="fa-solid fa-laser"></i> <span class="hidden sm:inline">Beam Mode</span>';
+                imgControls.classList.remove('hidden');
+                beamControls.classList.add('hidden');
+                hud.classList.remove('opacity-0');
+                hint.innerHTML = '<i class="fa-solid fa-hand-pointer"></i> Drag candle or lens to adjust';
+            }
+        }
+
+        function setBeamType(type) {
+            state.beamType = type;
+            const btnP = document.getElementById('btn-beam-parallel');
+            const btnF = document.getElementById('btn-beam-focal');
+            const hint = document.getElementById('beam-hint');
+
+            if (type === 'parallel') {
+                btnP.className = "w-full text-left p-2 rounded text-xs font-semibold bg-violet-200 text-violet-900 border border-violet-300";
+                btnF.className = "w-full text-left p-2 rounded text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-violet-100";
+                hint.innerText = "Rays parallel to principal axis converge at the Second Focus (F2).";
+            } else {
+                btnP.className = "w-full text-left p-2 rounded text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-violet-100";
+                btnF.className = "w-full text-left p-2 rounded text-xs font-semibold bg-violet-200 text-violet-900 border border-violet-300";
+                hint.innerText = "Rays passing through (or aiming at) the First Focus (F1) become parallel to the axis.";
+            }
+            draw();
+        }
+
+        function toggleBeamFlow() {
+            state.beamFlow = !state.beamFlow;
+            const btn = document.getElementById('btn-flow');
+            if (state.beamFlow) {
+                btn.innerText = "ON";
+                btn.classList.replace("bg-slate-200", "bg-emerald-500");
+                btn.classList.add("text-white");
+            } else {
+                btn.innerText = "OFF";
+                btn.classList.replace("bg-emerald-500", "bg-slate-200");
+                btn.classList.remove("text-white");
+            }
+        }
+
+        // --- Rendering ---
+        function drawLensShape(ctx, x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            
+            const n = state.n_lens;
+            const alpha = 0.2 + (n - 1) * 0.3;
+            ctx.fillStyle = `rgba(165, 243, 252, ${alpha})`;
+            ctx.strokeStyle = "#0891b2";
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            const h = 140; 
+            const w = 25;  
+            const type = state.lensType;
+            
+            if (type === 'biconvex') {
+                ctx.moveTo(0, -h/2); ctx.quadraticCurveTo(w, 0, 0, h/2); ctx.quadraticCurveTo(-w, 0, 0, -h/2);
+            } 
+            else if (type === 'biconcave') {
+                ctx.moveTo(-w/2, -h/2); ctx.quadraticCurveTo(5, 0, -w/2, h/2); ctx.lineTo(w/2, h/2); ctx.quadraticCurveTo(-5, 0, w/2, -h/2); ctx.lineTo(-w/2, -h/2);
+            }
+            else if (type === 'plano-convex') {
+                ctx.moveTo(0, -h/2); ctx.quadraticCurveTo(w, 0, 0, h/2); ctx.lineTo(0, -h/2);
+            }
+            else if (type === 'plano-concave') {
+                ctx.moveTo(0, -h/2); ctx.lineTo(0, h/2); ctx.lineTo(w, h/2); ctx.quadraticCurveTo(5, 0, w, -h/2); ctx.lineTo(0, -h/2);
+            }
+            else if (type === 'concavo-convex') {
+                ctx.moveTo(-w, -h/2); ctx.quadraticCurveTo(w, 0, -w, h/2); ctx.lineTo(0, h/2); ctx.quadraticCurveTo(w+10, 0, 0, -h/2);
+            }
+            else if (type === 'convexo-concave') {
+                ctx.moveTo(0, -h/2); ctx.quadraticCurveTo(15, 0, 0, h/2); ctx.lineTo(w, h/2); ctx.quadraticCurveTo(25, 0, w, -h/2);
+            }
+
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "black"; ctx.beginPath(); ctx.arc(0,0,2,0,Math.PI*2); ctx.fill();
+            ctx.font = "10px sans-serif"; ctx.fillText("O", -4, 12);
+            ctx.restore();
+        }
+
+        function drawCandle(ctx, x, y, h) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = "#e11d48"; ctx.fillRect(-4, -h, 8, h);
+            ctx.fillStyle = "#1e293b"; ctx.fillRect(-1, -h-4, 2, 4);
+            const flicker = Math.sin(Date.now() / 100) * 2;
+            ctx.beginPath(); ctx.moveTo(0, -h-4); ctx.bezierCurveTo(-5, -h-14, 5, -h-14, 0+flicker, -h-24);
+            ctx.fillStyle = "#fbbf24"; ctx.shadowColor = "#f59e0b"; ctx.shadowBlur = 10; ctx.fill();
+            
+            // Label
+            ctx.fillStyle = "#334155";
+            ctx.font = "bold 11px sans-serif";
+            ctx.textAlign = "center";
+            ctx.shadowBlur = 0;
+            ctx.fillText("Object", 0, 15);
+            ctx.restore();
+        }
+
+        function drawArrow(ctx, x, y, h, nature) {
+            if (!Number.isFinite(x) || Math.abs(x) > 10000) return;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.globalAlpha = nature === 'virtual' ? 0.6 : 1.0;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -h);
+            ctx.strokeStyle = "#4f46e5"; ctx.lineWidth = 4; ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, -h);
+            const dir = h > 0 ? 1 : -1;
+            ctx.lineTo(-6, -h + (8 * (h>0?1:-1))); ctx.lineTo(6, -h + (8 * (h>0?1:-1)));
+            ctx.fillStyle = "#4f46e5"; ctx.fill();
+            ctx.fillStyle = "#4338ca"; ctx.font = "bold 12px sans-serif"; ctx.shadowBlur = 0; ctx.fillText("Image", -15, 15);
+            ctx.restore();
+        }
+
+        function drawRay(ctx, x1, y1, x2, y2, color, style = 'solid', animated = false) {
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            
+            if (animated) {
+                // Dashed line with offset for animation
+                ctx.setLineDash([8, 8]);
+                ctx.lineDashOffset = -state.dashOffset; 
+            } else if (style === 'dashed') {
+                ctx.setLineDash([6, 6]);
+                ctx.lineDashOffset = 0;
+            } else {
+                ctx.setLineDash([]);
+            }
+            
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function drawBeams(ctx) {
+            const beamCount = 7;
+            const spacing = 15;
+            const startY = cy - (Math.floor(beamCount/2) * spacing);
+            const f = state.f;
+            const isConverging = f > 0;
+            const isAnimating = state.beamFlow;
+
+            // F1 and F2 Locations (Geometric)
+            // Convex (f>0): F2 is Right (+f), F1 is Left (-f)
+            // Concave (f<0): F2 is Left (virtual, +f is neg), F1 is Right (-f is pos)
+            const f_mag = Math.abs(f);
+            
+            // Mode 1: Parallel Incident (Demonstrating Second Focus F2)
+            if (state.beamType === 'parallel') {
+                for(let i=0; i<beamCount; i++) {
+                    const y = startY + (i * spacing);
+                    
+                    // 1. Incident: Left -> Lens
+                    drawRay(ctx, 0, y, cx, y, "#dc2626", 'solid', isAnimating); 
+                    
+                    if (Math.abs(f) === Infinity) {
+                        drawRay(ctx, cx, y, width, y, "#dc2626", 'solid', isAnimating);
+                    } else {
+                        // 2. Refracted: Lens -> F2 (Real or Virtual)
+                        // F2 is at cx + f.
+                        const f2x = cx + f;
+                        const f2y = cy;
+                        
+                        const m = (f2y - y) / (f2x - cx);
+                        const endX = width;
+                        const endY = y + m * (endX - cx);
+
+                        if (isConverging) {
+                            // Real Intersection at F2 (Right)
+                            drawRay(ctx, cx, y, endX, endY, "#dc2626", 'solid', isAnimating);
+                        } else {
+                            // Diverging from F2 (Left)
+                            // Ray travels to right, but aligns with F2 on left
+                            drawRay(ctx, cx, y, endX, endY, "#dc2626", 'solid', isAnimating);
+                            // Traceback
+                            drawRay(ctx, cx, y, f2x, f2y, "#fca5a5", 'dashed');
+                        }
+                    }
+                }
+            } 
+            // Mode 2: Focal Incident (Demonstrating First Focus F1)
+            else {
+                // F1 Location:
+                // Convex: Left side (cx - f_mag)
+                // Concave: Right side (cx + f_mag) ... wait. 
+                // Concave f is neg. F1 is at cx - f = cx - (-val) = cx + val (Right).
+                const f1x = cx - f; 
+                const f1y = cy;
+
+                for(let i=0; i<beamCount; i++) {
+                    // Target y on lens is the same spacing
+                    const lensY = startY + (i * spacing);
+                    
+                    // 1. Incident Ray
+                    if (isConverging) {
+                        // Source is Real F1 (Left)
+                        // Ray from F1 -> Lens(cx, lensY)
+                        // Start point: calculate intersection with left screen edge for visualization
+                        const m = (lensY - f1y) / (cx - f1x);
+                        const startX = 0;
+                        const startY_calc = lensY - m * (cx - startX);
+                        
+                        // Draw from F1 to Lens (or screen edge to lens passing through F1)
+                        drawRay(ctx, f1x, f1y, cx, lensY, "#dc2626", 'solid', isAnimating);
+                        // Extension back to screen edge if F1 is inside
+                        if (f1x > 0) drawRay(ctx, 0, startY_calc, f1x, f1y, "#dc2626", 'solid', isAnimating);
+                    } else {
+                        // Concave: Rays aiming at Virtual F1 (Right)
+                        // Incident rays converge towards F1 but stop at lens
+                        const m = (f1y - lensY) / (f1x - cx);
+                        const startX = 0;
+                        const startY_calc = lensY - m * (cx - startX);
+                        
+                        drawRay(ctx, startX, startY_calc, cx, lensY, "#dc2626", 'solid', isAnimating);
+                        // Traceback to F1 (Virtual)
+                        drawRay(ctx, cx, lensY, f1x, f1y, "#fca5a5", 'dashed');
+                    }
+
+                    // 2. Refracted Ray: Parallel to Axis
+                    drawRay(ctx, cx, lensY, width, lensY, "#dc2626", 'solid', isAnimating);
+                }
+            }
+            
+            // Draw F points labels
+            ctx.fillStyle = "#334155";
+            if(Math.abs(f) < 5000) {
+                // F2 is at +f
+                ctx.beginPath(); ctx.arc(cx + f, cy, 4, 0, Math.PI*2); ctx.fill();
+                ctx.fillText("F2", cx + f - 5, cy + 20);
+                
+                // F1 is at -f
+                ctx.beginPath(); ctx.arc(cx - f, cy, 4, 0, Math.PI*2); ctx.fill();
+                ctx.fillText("F1", cx - f - 5, cy + 20);
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, width, height);
+            
+            // Principal Axis
+            drawRay(ctx, 0, cy, width, cy, "#94a3b8");
+            // Lens
+            drawLensShape(ctx, cx, cy);
+
+            if (state.mode === 'beam') {
+                drawBeams(ctx);
+                return;
+            }
+
+            // --- Image Mode Logic ---
+            const objX = cx + state.u;
+            const objH = state.h;
+            drawCandle(ctx, objX, cy, objH);
+            
+            const { v, m } = calculateImage();
+            const imgH = objH * m;
+            const isReal = v > 0; 
+            const lensTopY = cy - objH;
+            
+            // Ray 1: Parallel -> Focus
+            drawRay(ctx, objX, cy - objH, cx, lensTopY, "#ef4444"); 
+            const f = state.f;
+            if (Math.abs(f) === Infinity) {
+                drawRay(ctx, cx, lensTopY, width, lensTopY, "#ef4444");
+            } else {
+                const fx = cx + f; // F2
+                const fy = cy;
+                const slope = (fy - lensTopY) / (fx - cx);
+                const endX = width; 
+                const endY = lensTopY + slope * (endX - cx);
+                drawRay(ctx, cx, lensTopY, endX, endY, "#ef4444");
+                if (!isReal || f < 0) {
+                     const backX = 0;
+                     const backY = lensTopY + slope * (backX - cx);
+                     drawRay(ctx, cx, lensTopY, backX, backY, "#fca5a5", "dashed");
+                }
+            }
+
+            // Ray 2: Optical Center
+            const ray2Slope = (cy - (cy - objH)) / (cx - objX);
+            const r2EndX = width;
+            const r2EndY = cy + ray2Slope * (width - cx);
+            const r2StartX = 0;
+            const r2StartY = cy + ray2Slope * (0 - cx);
+            drawRay(ctx, objX, cy-objH, r2EndX, r2EndY, "#10b981");
+            if (!isReal) drawRay(ctx, objX, cy-objH, r2StartX, r2StartY, "#6ee7b7", "dashed");
+
+            // Draw Image
+            if (Math.abs(v) !== Infinity) {
+                const natureText = (v > 0) ? "Real, Inverted" : "Virtual, Erect";
+                drawArrow(ctx, cx + v, cy, imgH, (v>0)?'real':'virtual');
+                document.getElementById('data-v').innerText = v.toFixed(1) + " cm";
+                document.getElementById('data-m').innerText = m.toFixed(2) + "x";
+                const tag = document.getElementById('nature-tag');
+                tag.innerText = natureText;
+                tag.className = (v > 0) ? "px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold uppercase tracking-wide" : "px-2 py-0.5 bg-amber-100 text-amber-800 rounded-full text-[10px] font-bold uppercase tracking-wide";
+            } else {
+                document.getElementById('data-v').innerText = "Infinity";
+                document.getElementById('nature-tag').innerText = "At Infinity";
+            }
+
+            // Focus Points
+            ctx.fillStyle = "#334155";
+            if (Math.abs(f) < 5000) {
+                const f_abs = Math.abs(f);
+                ctx.beginPath(); ctx.arc(cx + f_abs, cy, 3, 0, Math.PI*2); ctx.fill(); ctx.fillText("F2", cx + f_abs-5, cy+20);
+                ctx.beginPath(); ctx.arc(cx - f_abs, cy, 3, 0, Math.PI*2); ctx.fill(); ctx.fillText("F1", cx - f_abs-5, cy+20);
+            }
+        }
+
+        // --- Inputs ---
+        document.getElementById('u-slider').addEventListener('input', (e) => {
+            if(!state.isAnimating) {
+                state.u = parseFloat(e.target.value);
+                state.baseU = state.u;
+                document.getElementById('u-val').innerText = state.u + ' cm';
+                draw();
+            }
+        });
+        ['r-slider', 'n-slider', 'ns-slider'].forEach(id => {
+            document.getElementById(id).addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                if(id === 'r-slider') { state.R = val; document.getElementById('r-val').innerText = val + ' cm'; }
+                if(id === 'n-slider') { state.n_lens = val; document.getElementById('n-val').innerText = val.toFixed(2); }
+                if(id === 'ns-slider') { state.n_surr = val; document.getElementById('ns-val').innerText = val.toFixed(2); }
+                calculateFocalLength();
+            });
+        });
+
+        // --- Dragging ---
+        let isDragging = false;
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            return clientX - rect.left;
+        }
+        canvas.addEventListener('mousedown', startDrag);
+        canvas.addEventListener('touchstart', startDrag);
+        function startDrag(e) {
+            if (state.mode === 'beam') return;
+            const x = getPointerPos(e);
+            const objX = cx + state.u;
+            if (Math.abs(x - objX) < 30) {
+                isDragging = true;
+                canvas.style.cursor = "grabbing";
+                e.preventDefault();
+            }
+        }
+        window.addEventListener('mousemove', moveDrag);
+        window.addEventListener('touchmove', moveDrag);
+        function moveDrag(e) {
+            if (isDragging) {
+                const x = getPointerPos(e);
+                let newU = x - cx;
+                if (newU > -10) newU = -10; 
+                if (newU < -width/2 + 10) newU = -width/2 + 10;
+                state.u = newU;
+                state.baseU = newU;
+                document.getElementById('u-slider').value = newU;
+                document.getElementById('u-val').innerText = Math.round(newU) + ' cm';
+                draw();
+            }
+        }
+        window.addEventListener('mouseup', endDrag);
+        window.addEventListener('touchend', endDrag);
+        function endDrag() { isDragging = false; canvas.style.cursor = "crosshair"; }
+
+        // --- Loops & Animation ---
+        function globalLoop() {
+            // Beam Dash Animation
+            if (state.mode === 'beam' && state.beamFlow) {
+                state.dashOffset += 1;
+                if(state.dashOffset > 16) state.dashOffset = 0;
+                draw();
+            }
+            
+            // Object Oscillation
+            if (state.isAnimating) {
+                state.animTime += 0.05;
+                const Amplitude = 80; 
+                const newU = state.baseU + Amplitude * Math.sin(state.animTime);
+                const v_obj = 10;
+                const { m } = calculateImage();
+                const v_img = -(m * m) * v_obj;
+                state.u = newU;
+                document.getElementById('u-slider').value = newU;
+                document.getElementById('u-val').innerText = Math.round(newU) + ' cm';
+                document.getElementById('img-speed-val').innerText = Math.abs(v_img).toFixed(1) + " cm/s";
+                draw();
+            }
+            
+            requestAnimationFrame(globalLoop);
+        }
+
+        function toggleAnimation() {
+            state.isAnimating = !state.isAnimating;
+            const btn = document.getElementById('oscillateBtn');
+            const speedBox = document.getElementById('speedDisplay');
+            if(state.isAnimating) {
+                btn.innerHTML = '<i class="fa-solid fa-stop"></i> Stop';
+                btn.classList.add('bg-slate-700'); btn.classList.remove('bg-rose-500');
+                speedBox.classList.remove('hidden');
+            } else {
+                btn.innerHTML = '<i class="fa-solid fa-play"></i> Animate Object';
+                btn.classList.remove('bg-slate-700'); btn.classList.add('bg-rose-500');
+                speedBox.classList.add('hidden');
+            }
+        }
+
+        // --- Worksheet Logic ---
+        const hotsQuestions = [
+            { q: "If a convex lens is dipped in water (n=1.33), how does its focal length change?", a: "It increases (approx 4x). The relative refractive index decreases." },
+            { q: "Can a convex lens ever act as a diverging lens?", a: "Yes, if the surrounding medium has a higher refractive index than the lens." },
+            { q: "What happens to the image if half the lens is covered?", a: "The full image forms but becomes fainter (less intensity)." },
+            { q: "Where should an object be placed to get a virtual image with a convex lens?", a: "Between the Optical Center and the Focus (u < f)." },
+            { q: "For a concave lens, can the image ever be real?", a: "No, for a real object, a concave lens always forms a virtual, erect, diminished image." },
+            { q: "Does the focal length of a lens depend on the color of light?", a: "Yes. Violet bends more than Red, so f_violet < f_red (Chromatic Aberration)." },
+            { q: "What is the minimum distance between object and real image for a convex lens?", a: "4f. This occurs when object is at 2f." },
+            { q: "If power of a lens is +2D, what is its focal length?", a: "f = 1/P = 1/2 = 0.5m = +50cm." },
+            { q: "An air bubble in water behaves like which lens?", a: "Concave (Diverging) Lens, because n_air < n_water." },
+            { q: "Graph of u vs v lies in which quadrants for a convex lens (real image)?", a: "2nd Quadrant (if u is -ve, v is +ve)." }
+        ];
+
+        // NEW HOT QUIZ QUESTIONS
+        const quizQuestions = [
+            { 
+                q: "A biconvex lens of power P is cut vertically into two equal halves. What is the power of each part?", 
+                options: ["P", "P/2", "2P", "Zero"], 
+                correct: 1 
+            },
+            { 
+                q: "White light is incident on a convex lens. Which color comes to focus closest to the lens?", 
+                options: ["Red", "Yellow", "Green", "Violet"], 
+                correct: 3 
+            },
+            { 
+                q: "An object moves from infinity to 2F towards a convex lens. How does the image move?", 
+                options: ["From F to 2F away from lens", "From 2F to infinity away from lens", "From F to O towards lens", "It stays stationary"], 
+                correct: 0 
+            },
+            { 
+                q: "If the refractive index of the surrounding medium is greater than that of the lens (n_surr > n_lens), a convex lens behaves as:", 
+                options: ["Converging Lens", "Diverging Lens", "Plane Glass Slab", "Mirror"], 
+                correct: 1 
+            },
+            { 
+                q: "For a real object, the minimum distance between the object and its real image formed by a convex lens is:", 
+                options: ["2f", "f", "4f", "Zero"], 
+                correct: 2 
+            },
+            { 
+                q: "A convex lens creates a virtual image. Which statement is always true about the object position?", 
+                options: ["u = f", "u > 2f", "u < f", "f < u < 2f"], 
+                correct: 2 
+            },
+            { 
+                q: "If an object placed at 2F moves with velocity 'v' perpendicular to the principal axis, what is the image velocity?", 
+                options: ["v (inverted)", "2v", "v/2", "4v"], 
+                correct: 0 
+            },
+            { 
+                q: "A concave lens of focal length 20cm forms an image at 10cm from the lens. Where is the object?", 
+                options: ["-20cm", "-10cm", "-15cm", "-30cm"], 
+                correct: 0 // 1/v - 1/u = 1/f -> 1/-10 - 1/u = 1/-20 -> -1/u = -1/20 + 1/10 = 1/20 -> u = -20
+            },
+            { 
+                q: "When a convex lens is covered with a violet filter, the focal length:", 
+                options: ["Increases", "Decreases", "Remains same", "Becomes infinite"], 
+                correct: 1 // Violet bends more -> f decreases compared to white/avg
+            },
+            { 
+                q: "Two thin lenses of power +5D and -2D are placed in contact. The focal length of the combination is:", 
+                options: ["+20 cm", "+33.3 cm", "-25 cm", "+50 cm"], 
+                correct: 1 // P_net = 3D. f = 100/3 = 33.3cm
+            }
+        ];
+
+        function toggleWorksheet() {
+            document.getElementById('worksheetModal').classList.toggle('hidden');
+            renderHOTS(); renderQuiz();
+        }
+
+        function switchTab(tab) {
+            document.getElementById('tab-hots').classList.add('hidden');
+            document.getElementById('tab-quiz').classList.add('hidden');
+            document.getElementById('btn-hots').className = "text-sm font-bold px-3 py-1 rounded-md text-slate-500 hover:bg-slate-100";
+            document.getElementById('btn-quiz').className = "text-sm font-bold px-3 py-1 rounded-md text-slate-500 hover:bg-slate-100";
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+            document.getElementById(`btn-${tab}`).className = "text-sm font-bold px-3 py-1 rounded-md bg-indigo-100 text-indigo-700";
+        }
+
+        function renderHOTS() {
+            const container = document.getElementById('hots-container');
+            if(container.innerHTML) return;
+            hotsQuestions.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = "bg-white p-4 rounded-xl border border-slate-200 shadow-sm break-inside-avoid";
+                div.innerHTML = `<h3 class="font-bold text-slate-800 text-sm md:text-base">Q${idx+1}. ${item.q}</h3><details class="group mt-2 no-print"><summary class="cursor-pointer text-xs font-bold text-indigo-600 uppercase tracking-wide">Show Answer</summary><div class="mt-2 text-sm text-slate-600 pl-3 border-l-2 border-indigo-500 bg-indigo-50 p-2 rounded">${item.a}</div></details><div class="hidden print-only mt-1 text-sm text-slate-600"><strong>Ans:</strong> ${item.a}</div>`;
+                container.appendChild(div);
+            });
+        }
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            if(container.innerHTML) return;
+            quizQuestions.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = "bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition duration-300";
+                div.id = `q-card-${idx}`;
+                
+                let opts = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">`;
+                item.options.forEach((opt, oIdx) => { 
+                    opts += `
+                    <label id="lbl-${idx}-${oIdx}" class="quiz-option cursor-pointer bg-slate-50 p-3 rounded-lg flex items-center gap-3 border-2 border-transparent">
+                        <input type="radio" name="q${idx}" value="${oIdx}" class="w-4 h-4 text-indigo-600 focus:ring-indigo-500 accent-indigo-600"> 
+                        <span class="text-sm text-slate-700">${opt}</span>
+                    </label>`; 
+                });
+                opts += `</div>`;
+                
+                div.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <span class="bg-indigo-100 text-indigo-700 font-bold text-xs px-2 py-1 rounded-md shrink-0 mt-0.5">Q${idx+1}</span>
+                        <h3 class="font-bold text-slate-800 text-base leading-snug">${item.q}</h3>
+                    </div>
+                    ${opts}
+                    <div id="feedback-${idx}" class="hidden mt-3 text-xs font-bold text-center p-2 rounded"></div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function checkQuiz() {
+            let score = 0;
+            const btn = document.getElementById('submit-quiz-btn');
+            
+            // Disable button to prevent double submission
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            
+            quizQuestions.forEach((item, idx) => {
+                const selected = document.querySelector(`input[name="q${idx}"]:checked`);
+                const feedbackDiv = document.getElementById(`feedback-${idx}`);
+                const card = document.getElementById(`q-card-${idx}`);
+                
+                feedbackDiv.classList.remove('hidden');
+
+                // Clear previous styles
+                for(let i=0; i<4; i++) {
+                    const lbl = document.getElementById(`lbl-${idx}-${i}`);
+                    if(lbl) lbl.classList.remove('correct-answer', 'wrong-answer');
+                }
+
+                if (selected) {
+                    const userVal = parseInt(selected.value);
+                    const correctLbl = document.getElementById(`lbl-${idx}-${item.correct}`);
+                    const selectedLbl = document.getElementById(`lbl-${idx}-${userVal}`);
+
+                    if (userVal === item.correct) {
+                        score++;
+                        selectedLbl.classList.add('correct-answer');
+                        feedbackDiv.innerHTML = '<i class="fa-solid fa-check"></i> Correct';
+                        feedbackDiv.className = "mt-3 text-xs font-bold text-emerald-600 bg-emerald-50 p-2 rounded flex items-center gap-2";
+                    } else {
+                        selectedLbl.classList.add('wrong-answer');
+                        correctLbl.classList.add('correct-answer'); // Show right answer
+                        feedbackDiv.innerHTML = '<i class="fa-solid fa-xmark"></i> Incorrect';
+                        feedbackDiv.className = "mt-3 text-xs font-bold text-rose-600 bg-rose-50 p-2 rounded flex items-center gap-2";
+                    }
+                } else {
+                    // Not attempted
+                    const correctLbl = document.getElementById(`lbl-${idx}-${item.correct}`);
+                    correctLbl.classList.add('correct-answer');
+                    feedbackDiv.innerHTML = 'Not Answered';
+                    feedbackDiv.className = "mt-3 text-xs font-bold text-slate-500 bg-slate-100 p-2 rounded";
+                }
+            });
+
+            // Show Score
+            const scoreDisplay = document.getElementById('quiz-score-display');
+            const finalScore = document.getElementById('final-score');
+            
+            scoreDisplay.classList.remove('hidden');
+            scoreDisplay.classList.add('flex', 'items-center', 'gap-2');
+            
+            // Animated Count up
+            let current = 0;
+            const timer = setInterval(() => {
+                finalScore.innerText = `${current}/${quizQuestions.length}`;
+                if(current >= score) clearInterval(timer);
+                current++;
+            }, 50);
+
+            // Change button text
+            btn.innerText = "Quiz Completed";
+        }
+
+        // Init
+        resize();
+        calculateFocalLength();
+        requestAnimationFrame(globalLoop);
+    </script>
+</body>
+</html>
